@@ -1,0 +1,34 @@
+openapi: 3.0.3
+info:
+  title: Idea Holiday API
+  version: 0.1.0
+servers:
+  - url: http://localhost:4000
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK
+  /api/auth/login:
+    post:
+      summary: Login
+      responses:
+        '200':
+          description: JWT token
+  /api/pms/bookings:
+    get:
+      summary: List bookings
+      responses:
+        '200': { description: OK }
+    post:
+      summary: Create booking
+      responses:
+        '201': { description: Created }
+  /api/partners:
+    get:
+      summary: List partners
+      responses:
+        '200': { description: OK }
+

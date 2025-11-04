@@ -1,0 +1,53 @@
+{
+  "project": "Idea Holiday Pvt Ltd — Hotel Partner Management & Booking System",
+  "version": "0.1.0",
+  "techStack": {
+    "backend": "Node.js (Express)",
+    "frontend": "Next.js (planned)",
+    "database": "PostgreSQL",
+    "auth": "JWT",
+    "integrations": ["Razorpay", "WhatsApp API", "Email SMTP", "SMS"]
+  },
+  "modules": [
+    { "name": "PMS", "routes": ["/api/pms/bookings", "/api/pms/rooms"] },
+    { "name": "Partner Dashboard", "routes": ["/api/partners", "/api/partners/{id}/settlements"] },
+    { "name": "B2B Agent", "routes": ["/api/agents", "/api/agents/book"] },
+    { "name": "Admin", "routes": ["/api/admin/dashboard", "/api/admin/onboarding/approve"] },
+    { "name": "Reviews", "routes": ["/api/reviews/{propertyId}"] },
+    { "name": "Notifications", "routes": ["/api/notifications/send"] },
+    { "name": "Payments", "routes": ["/api/payments/create-order", "/api/payments/webhook"] },
+    { "name": "Support", "routes": ["/api/support/tickets"] },
+    { "name": "Documents", "routes": ["/api/documents/upload", "/api/documents/{documentId}"] },
+    { "name": "Analytics", "routes": ["/api/analytics/metrics"] },
+    { "name": "Gallery", "routes": ["/api/gallery/{propertyId}"] }
+  ],
+  "entities": [
+    "User",
+    "Partner",
+    "Property",
+    "RoomType",
+    "Room",
+    "Booking",
+    "Agent",
+    "Settlement",
+    "Payment",
+    "Review",
+    "Document",
+    "Ticket",
+    "Notification",
+    "Image"
+  ],
+  "roles": [
+    { "name": "admin", "permissions": "all" },
+    { "name": "partner", "permissions": ["manage_property", "view_settlements", "manage_bookings"] },
+    { "name": "agent", "permissions": ["search_book", "view_commission"] }
+  ],
+  "database": {
+    "schemaFile": "database/schema.sql",
+    "notes": "Normalize core booking entities; add indexes on foreign keys and date fields"
+  },
+  "api": {
+    "openapi": "docs/openapi.yaml"
+  }
+}
+

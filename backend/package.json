@@ -1,0 +1,23 @@
+{
+  "name": "idea-holiday-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "morgan": "^1.10.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3",
+    "dotenv": "^16.4.5",
+    "bcrypt": "^5.1.1",
+    "cookie-parser": "^1.4.6",
+    "express-rate-limit": "^7.4.0"
+  }
+}
+
