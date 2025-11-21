@@ -1,231 +1,188 @@
-Perfect ✅ — here’s the **ready-to-use version of your full development prompt** — formatted for **Cursor, Copilot, or GitHub project README** style.
-It’s clean, modular, and fully aligned with your brand **Idea Holiday Pvt Ltd**, excluding Channel Manager for now (kept scalable for future integration).
+# 🏨 IdeaHoliday Partner Dashboard + PMS + Channel Manager
+
+End-to-end developer prompt for building the IdeaHoliday Partner Platform. Captures multi-tenant PMS, real-time channel sync, settlements, and integrations—ready for Cursor/Copilot ingestion plus a working MVP quick-start.
 
 ---
 
-```markdown
-# 🏨 Idea Holiday Pvt Ltd — Hotel Partner Management & Booking System (OYO-Style Model)
-
-## 🎯 Objective
-Build a complete **hotel booking and management ecosystem** similar to **OYO**, focused on **Partner Dashboard**, **Property Management System (PMS)**, **B2B Agent Booking**, and **Admin Controls** — *without Channel Manager integration for now (planned in future phase).*
+## 🎯 Goal
+Deliver a modular Partner Dashboard that unifies PMS, channel manager, settlements, APIs/webhooks, and manager-friendly UI so every hotel can manage rates, allotments, bookings (OTA/manual), payouts, and audits without double-booking.
 
 ---
 
-## 🧩 Core Modules
+## 📘 Product Blueprint (Developer Prompt)
 
-### 1. 🏢 Property Management System (PMS)
-- Manage all booking types (online, offline, walk-in, corporate, group).
-- Room/bed allocation and availability control in real-time.
-- Dynamic pricing (weekday, weekend, or seasonal rate plans).
-- Handle cancellations, check-in/out, and guest profiles (with KYC & ID verification).
-- Auto-generate reports for occupancy, ADR, RevPAR, and revenue tracking.
+### 1) High-level requirements
+- Multi-tenant hotels with RBAC (owner, manager, front-desk, accountant, admin).
+- Room-type + rate-plan CRUD, inventory calendars, bulk allotment updates.
+- Real-time booking lifecycle from IdeaHoliday, OTAs, websites, and manual walk-ins.
+- Bi-directional channel manager: push availability/rates, ingest OTA bookings via secure webhooks.
+- Booking states: confirm, modify, cancel, no-show, refund, voucher/PNR generation.
+- Financials: settlements ledger, commissions, payouts, adjustable fees/taxes.
+- Notifications: Email/SMS/WhatsApp + in-app feed for bookings, cancellations, payouts.
+- Auditability: every change to inventory, pricing, bookings, users.
+- Security: OAuth2/JWT auth, encryption at rest/in transit, PCI considerations via tokenized payments.
 
----
+### 2) Non-functional requirements
+- Highly available stateless services, horizontally scalable with DB clustering.
+- Event-driven sync (MQ/webhooks) to avoid race conditions; optimistic locking + idempotency keys.
+- Sub-second booking confirmation for local ops; OTA sync <5s for walk-ins.
+- Observability: structured logs, tracing, Prometheus metrics, Grafana dashboards, Sentry alerts.
+- Containerized (Docker + optional Helm), CI/CD ready, feature flags for risky launches.
 
-### 2. 💼 Partner Dashboard (Like OYO OS / Co-OYO)
-- Add/update rooms, pricing, policies, amenities, and images.
-- Manage live inventory and view real-time booking updates.
-- View booking history, analytics, and earnings reports.
-- Manage housekeeping and maintenance tasks.
-- Upload property verification documents (GST, PAN, Bank details).
-- View payment settlements and pending payouts.
+### 3) Suggested tech stack
+- Backend: Node.js (NestJS/Express modular services) or Laravel; microservices for Booking, Inventory, Channel Sync, Accounting.
+- Frontend: React + TypeScript + Next.js dashboard.
+- Data: PostgreSQL primary, Redis for caching + distributed locks, RabbitMQ/Kafka/Redis Streams for events, S3-compatible object storage.
+- Auth: OAuth2/JWT with refresh tokens + optional 2FA, RBAC service.
+- Hosting: Docker/Kubernetes (DO, AWS, GCP). Monitoring: Prometheus, Grafana, ELK/Sentry.
 
----
+### 4) Core data model (outline)
+- `Hotel { id, name, owner_id, timezone, currency, settings }`
+- `User { id, name, email, role, hotel_id, last_active }`
+- `RoomType { id, hotel_id, code, name, capacity, amenities, photos }`
+- `RatePlan { id, hotel_id, room_type_id, code, name, base_price, restrictions }`
+- `Inventory { id, room_type_id, date, total_rooms, available_rooms, blocked_rooms, source, version }`
+- `Booking { id, hotel_id, guest, room_type_id, rate_plan_id, checkin, checkout, status, source, amount, commission, audit_log }`
+- `Channel { id, hotel_id, name, credentials (encrypted), mapping_rules, status, webhook_secret }`
+- `Settlement { id, hotel_id, period_start, period_end, gross_amount, commission, payouts, status }`
+- Support tables: Notifications, Documents, AuditLog, WebhookDelivery, FeatureFlags.
 
-### 3. 🤝 B2B Booking Engine (Agent Portal)
-- Login system for travel agents and distributors.
-- Agents can search, filter, and instantly book hotels.
-- Manage commission-based pricing and credit/wallet balance.
-- View booking/cancellation history, invoices, and agent-specific offers.
-- Optional loyalty/rewards feature for high-performing agents.
+### 5) API design & webhooks
+- Auth: `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`.
+- Hotels/settings: `GET/PUT /api/v1/hotels/{hotelId}`.
+- Room types: `GET/POST/PUT /api/v1/hotels/{hotelId}/room-types`.
+- Inventory: `GET /api/v1/hotels/{hotelId}/inventory?from=&to=`, `POST /inventory/bulk`, `PATCH /inventory/{id}/adjust`.
+- Bookings: `POST /api/v1/bookings` (idempotency-key header), `GET/PATCH /api/v1/bookings/{id}`.
+- Channel manager: `GET /api/v1/hotels/{hotelId}/channels`, `POST /channels/{channelId}/sync`, `POST /api/v1/channels/webhook` (signature validation, retries, replay protection).
+- Financials: `GET /api/v1/hotels/{hotelId}/settlements`, `POST /payouts/approve`.
+- Notifications, documents, audits, OTA sandbox connectors exposed via `/api/v1/*`.
+- Booking webhook payload (to hotel or OTA):
 
----
-
-### 4. 🧑‍💼 Admin Dashboard (Super Admin Control)
-- Centralized control of all hotels, partners, agents, and users.
-- Monitor revenue, occupancy, and payouts (OYO-style weekly settlements).
-- Approve or reject property onboarding after document verification.
-- Manage offers, banners, coupons, notifications, and reports.
-- Create sub-admin or staff roles with restricted permissions.
-
----
-
-### 5. ⭐ Review & Rating System
-- Guests can post reviews after checkout.
-- Reviews appear on property profile pages (with admin moderation).
-- Spam/fraud prevention tools for fake feedback.
-
----
-
-### 6. 🔔 Automated Notification System
-- Instant alerts for:
-  - Booking confirmation/cancellation
-  - Payment settlement updates
-  - Low inventory or pending verification
-- Integration with **Email, SMS, and WhatsApp API** for auto notifications.
-
----
-
-### 7. 💳 Payment & Settlement Integration
-- Multi-payment gateway support (UPI, Credit/Debit Cards, Netbanking, Wallets).
-- Auto-refunds for cancellations.
-- Generate weekly/monthly settlement reports for hotel partners.
-- Commission calculation system for admin.
-
----
-
-### 8. 🆘 Support & Helpdesk System
-- Integrated support ticket module for hotels, agents, and guests.
-- Track and manage issue categories (payments, bookings, tech support).
-- Live chat widget (optional).
-- Loyalty/reward system for frequent B2B partners (like OYO Wizard).
-
----
-
-### 9. 📄 Document & Policy Management
-- Upload & verify important documents (PAN, GST, Bank proof).
-- Admin verification workflow for onboarding.
-- Define policy templates for cancellation, refund, and guest behavior.
-
----
-
-### 10. 🌐 Multi-Language Support
-- English & Hindi UI (expandable to more languages).
-- Dynamic text management for localization.
-
----
-
-### 11. 📊 Analytics & Insights
-- Interactive charts for:
-  - Occupancy rate
-  - Average Daily Rate (ADR)
-  - Revenue by date/property
-  - Booking source analytics
-- Exportable reports (PDF, CSV, Excel).
-
----
-
-### 12. 🖼️ Photo & Gallery Management
-- Upload & manage high-quality property images.
-- Auto resize, watermark, and optimize photos for faster load.
-- Gallery displayed dynamically on partner dashboard & website.
-
----
-
-## 🚀 Optional Future Features
-- Mobile app for partner, manager, and B2B agents.
-- GST-compliant invoices & real-time accounting integration.
-- AI-based fraud detection for duplicate or false listings.
-- Role-based access for staff and sub-admins.
-- Inventory hold/release for group bookings.
-
----
-
-## 🧠 Tech Stack Recommendation
-- **Backend:** Laravel / Node.js (API-based modular architecture)
-- **Frontend:** React / Next.js / Vue.js
-- **Database:** MySQL / PostgreSQL
-- **Hosting:** Plesk / DigitalOcean / AWS
-- **Integration:** WhatsApp API, Payment Gateway (Razorpay, PayU), SMS/Email APIs
-- **Optional:** Redis caching, AWS S3 for images, JWT Authentication, Laravel Passport
-
----
-
-## ⚙️ System Flow Summary
-
-**Partner (Hotel Owner)**
-→ Registers property → Uploads details → Awaits approval  
-→ Once approved → Manages rooms, rates, bookings, and settlements  
-
-**Agent (B2B)**
-→ Logs in → Searches hotels → Books instantly → Gets commission and invoice  
-
-**Admin (Idea Holiday)**
-→ Controls all hotels, agents, users, and financial flow  
-→ Manages verification, reports, and system analytics  
-
----
-
-## 🏁 Summary
-This system will allow **Idea Holiday Pvt Ltd** to manage an end-to-end hotel ecosystem with:
-✅ PMS  
-✅ Partner Dashboard  
-✅ B2B Booking Engine  
-✅ Admin Panel  
-✅ Review System  
-✅ Notifications  
-✅ Payments  
-✅ Support Desk  
-✅ Analytics  
-
-> **Channel Manager integration** will be developed in the next phase for OTA connectivity (Booking.com, Agoda, Expedia, etc.).
-
----
-
-**Author:** Idea Holiday Pvt Ltd  
-**Goal:** Build India’s most intelligent and scalable B2B + Partner Hotel Management Platform.
+```json
+{
+  "event": "booking.created",
+  "booking": {
+    "id": "ih-2025-0001",
+    "hotel_id": "h_123",
+    "room_type": "Deluxe",
+    "rate_plan": "NonRefund",
+    "checkin": "2025-11-18",
+    "checkout": "2025-11-20",
+    "guest": { "name": "Amit Kumar", "phone": "+91..." },
+    "total_amount": 8500,
+    "status": "confirmed",
+    "source": "booking.com",
+    "created_at": "2025-11-03T10:15:00+05:30"
+  },
+  "signature": "HMAC256(payload,timestamp)"
+}
 ```
 
+### 6) Integration patterns & concurrency controls
+- Inventory as single source of truth; updates require idempotency tokens + optimistic locking (`version` or `updated_at` checks).
+- Event-driven choreography: booking updates emit events to queue → channel sync microservice updates OTAs or fan-outs to hotels.
+- Webhooks: per-hotel configuration, HMAC signature, timestamp, replay window, exponential backoff + DLQ.
+- Manual walk-in conflict resolution: last-write-wins with configurable lock window; walk-in updates push OTA sync within 5 seconds.
+
+### 7) UI / wireframes deliverables
+- Dashboard KPIs (occupancy today, ADR, revenue, upcoming check-ins, OTA statuses).
+- Inventory calendar with drag-to-edit + bulk-edit modal.
+- Booking list/detail (guest info, assign room, confirm/modify/cancel/no-show/refund).
+- Channel Manager UI (connect/disconnect OTA, credentials, mapping).
+- Rates & Offers (seasonal promos, derived rates).
+- Settlements & Reports (monthly statements, CSV export).
+- Settings (webhooks, sandbox mode, users, hotel profile, banking).
+- Provide clickable Figma prototype, component library (forms, tables, chips, toasts).
+
+### 8) Acceptance criteria & tests
+- Booking creation instantly decrements `available_rooms`; concurrent last-room attempts allow only one confirmation.
+- Manual walk-in reduces availability everywhere within 5 seconds.
+- OTA webhook creates booking with mapped room/rate; signature mismatch rejected.
+- Bulk inventory endpoint handles configurable day range, partial failures reported.
+- Webhooks signed + timestamped; replay rejected beyond window.
+- Unit tests for inventory math; integration tests for booking lifecycle; E2E tests (Cypress/Playwright) for channel sync with mock OTA.
+
+### 9) Dev milestones
+- M1: Auth, hotel/user onboarding, base CRUD for room types.
+- M2: Inventory model, calendar UI, idempotent single-booking flow.
+- M3: Booking lifecycle (modify/cancel/no-show), manual walk-in UI, audit logs.
+- M4: Channel manager service, OTA webhooks, retry/DLQ, sandbox connector.
+- M5: Rates & offers, settlements/reporting, notifications + templates.
+- M6: Automated tests, observability, containerization, deployment scripts, full OpenAPI.
+
+### 10) DevOps / CI-CD / monitoring
+- Dockerfiles per service + docker-compose for local; optional Helm charts.
+- CI (GitHub/GitLab) to lint/test/build, publish Docker images.
+- Feature flags for staged rollouts.
+- Observability stack: Prometheus, Grafana, Loki/ELK, Sentry.
+- Secrets via Vault/Parameter Store; encrypted channel credentials.
+
+### 11) Deliverables
+1. Repo skeleton: `backend/`, `frontend/`, `services/channel-sync/`, `infrastructure/`.
+2. Complete OpenAPI spec (REST + webhook schemas).
+3. PostgreSQL schema + seeds (`database/schema.sql` + fixtures).
+4. Figma wireframes + exported assets.
+5. OTA mock connector (sandbox server + scripts).
+6. E2E test scenarios (Cypress/Playwright) with CI hooks.
+7. README (this file) with dev/prod run instructions.
+
+### 12) Additional notes
+- Timezone-aware computations; per-hotel timezone stored.
+- Do not store raw card data; rely on tokenized payments.
+- Configurable OTA mapping (room/rate code overrides).
+- Sandbox mode for risk-free OTA sync.
+- Admin super-user actions to force sync / rollback inventory.
+
+### 13) Task board (short form)
+> Build IdeaHoliday Partner Dashboard (PMS + Channel Manager). Deliver multi-tenant app with room-type CRUD, inventory calendar, booking lifecycle (API + UI), channel sync with webhooks + queue, settlements, RBAC, OpenAPI spec, Postgres schema, Redis cache, message queue, Figma wireframes, idempotent bookings, optimistic locking, webhook signatures, tests, containerization, CI/CD, sandbox OTA connector, docs.
+
 ---
 
-Would you like me to make a **next version** of this prompt — formatted as a **structured project blueprint (JSON schema)** for developers (so Copilot/Cursor can auto-generate folders, APIs, and database structure)?
+## 🚀 Repo Quick Start (Current MVP)
 
-
----
-
-## 🚀 Quick Start Guide
-
-This repository contains a working MVP for Idea Holiday: backend API (Express + Postgres) and frontend (Next.js) with auth (JWT + HttpOnly cookies), PMS basics, partners/agents/admin flows, analytics, and settlements.
+This repo ships an Express + Postgres backend and Next.js frontend that already covers auth, PMS basics, partners/agents/admin flows, analytics, and settlements. Extend it to satisfy the blueprint above.
 
 ### 1) Requirements
 - Node.js 18+
 - PostgreSQL 13+
 
 ### 2) Setup database
-1. Create a Postgres database (default name: `idea_holiday`).
-2. Apply schema:
-   - File: `database/schema.sql`
-   - Example:
-     - psql: `psql -U postgres -h localhost -d idea_holiday -f database/schema.sql`
+1. Create database `idea_holiday`.
+2. Apply schema via `database/schema.sql`, e.g.  
+   `psql -U postgres -h localhost -d idea_holiday -f database/schema.sql`
 
 ### 3) Configure environment
-- Copy `env.example` to `.env` (in repo root or export envs when running backend):
+- Copy `env.example` to `.env` (or export vars):
   - `APP_NAME=IdeaHoliday`
   - `PORT=4000`
   - `DB_HOST=localhost`, `DB_PORT=5432`, `DB_NAME=idea_holiday`, `DB_USER=postgres`, `DB_PASSWORD=postgres`
   - `JWT_SECRET=change-me`, `JWT_EXPIRES_IN=7d`
-  - Optional: `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN`
+  - Optional refresh token secrets, Redis, queue, S3 vars.
 
 ### 4) Install & run
-- Backend
-  - `cd backend`
-  - `npm install`
-  - `npm run dev`
-  - Health: `http://localhost:4000/health`
-- Frontend
-  - `cd frontend`
-  - `npm install`
-  - `npm run dev`
-  - Open: `http://localhost:3000`
+- Backend  
+  ```
+  cd backend
+  npm install
+  npm run dev
+  # health check: http://localhost:4000/health
+  ```
+- Frontend  
+  ```
+  cd frontend
+  npm install
+  npm run dev
+  # open http://localhost:3000
+  ```
 
 ---
 
 ## 🔐 Authentication
+- JWT access token (HttpOnly cookie) + refresh token + CSRF double-submit cookie.
+- Endpoints: `POST /api/auth/register`, `/login`, `/refresh`, `/logout`, `GET /api/auth/csrf`.
+- Frontend routes: `/register`, `/login`.
 
-- Auth mode: JWT access token (HttpOnly cookie) + refresh token + CSRF (double-submit cookie + `x-csrf-token` header for non-GET).
-- Login/register endpoints:
-  - `POST /api/auth/register` { email, password, role }
-  - `POST /api/auth/login` { email, password }
-  - `POST /api/auth/refresh` { refreshToken? } (also reads cookie)
-  - `POST /api/auth/logout`
-  - `GET /api/auth/csrf` (optional helper)
-- Frontend pages:
-  - `http://localhost:3000/register`
-  - `http://localhost:3000/login`
-
-### Test users (create via API once)
-Use these requests to create initial accounts (or register via UI):
-
+### Seed users (run once)
 ```bash
 # Admin
 curl -sS -X POST http://localhost:4000/api/auth/register \
@@ -237,125 +194,60 @@ curl -sS -X POST http://localhost:4000/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"email":"partner@example.com","password":"Passw0rd!","role":"partner"}'
 
-# Agent (B2B)
+# Agent
 curl -sS -X POST http://localhost:4000/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"email":"agent@example.com","password":"Passw0rd!","role":"agent"}'
 ```
 
-Then login from the frontend UI. Cookies will be set by the backend; CSRF is auto-handled by the frontend.
+---
+
+## 🧭 Product flow (MVP UI)
+- Admin: `/admin`, manage partners `/partners`, properties `/properties`, room types `/room-types`, bookings `/pms/bookings`, settlements `/partners/settlements`.
+- Partner: `/partner`, analytics `/partner/analytics`, bookings `/pms/bookings`.
+- Agent: search + booking at `/agent/search`.
 
 ---
 
-## 🧭 Product Flow (MVP)
-
-- Admin
-  - Dashboard: `http://localhost:3000/admin` (analytics KPIs and charts)
-  - Partners: list/create `http://localhost:3000/partners`
-  - Properties: list/create `http://localhost:3000/properties`
-  - Room Types: list/create `http://localhost:3000/room-types`
-  - Bookings: list/create `http://localhost:3000/pms/bookings`
-  - Settlements: weekly report + settle/mark-paid `http://localhost:3000/partners/settlements`
-
-- Partner
-  - Portal: `http://localhost:3000/partner`
-  - Property Analytics: `http://localhost:3000/partner/analytics` (choose from owned properties)
-  - Bookings (PMS): `http://localhost:3000/pms/bookings`
-
-- Agent
-  - Search & Book: `http://localhost:3000/agent/search`
-
----
-
-## 🔌 Key APIs (selection)
-
+## 🔌 Key APIs (current selection)
 - Auth: `/api/auth/*`
-- PMS: `/api/pms/bookings` (GET list, POST create)
-- Partners: `/api/partners` (admin) (GET list with filters, POST create)
-- Properties: `/api/properties` (partner/admin; `owned=true` shows current partner’s)
-- Room Types: `/api/room-types` (partner/admin)
+- PMS bookings: `/api/pms/bookings`
+- Partners: `/api/partners`
+- Properties: `/api/properties`
+- Room types: `/api/room-types`
 - Agents: `/api/agents/search`, `/api/agents/book`
-- Analytics: `/api/analytics/metrics`, `/api/analytics/timeseries` (supports `from`, `to`, `propertyId`)
-- Settlements:
-  - GET `/api/partners/:partnerId/settlements?from=&to=&commissionRate=`
-  - POST `/api/partners/:partnerId/settlements/settle` { year, week, commissionRate, grossAmount, reference? }
-  - POST `/api/partners/:partnerId/settlements/paid` { year, week, reference? }
+- Analytics: `/api/analytics/metrics`, `/api/analytics/timeseries`
+- Settlements: `/api/partners/:partnerId/settlements`, `/settle`, `/paid`
 
 ---
 
-## 🧪 How to test quickly
-
-1) Seed users (Admin/Partner/Agent) using the curl commands above (or register via UI).
-2) As Admin:
-   - Create a Partner at `/partners/new` (needs the userId of the partner user you created).
-   - Create a Property at `/properties/new` (use the new partnerId).
-   - Create Room Types at `/room-types/new` for that property.
-   - Create a Booking at `/pms/bookings/new`.
-3) As Partner:
-   - Open `/partner/analytics`, pick your property, load KPIs/charts.
-4) As Agent:
-   - Use `/agent/search`, filter, and Book.
-5) Settlements:
-   - `/partners/settlements` → set commission %, Load, Settle week(s), Mark Paid, Export CSV.
+## 🧪 Quick test loop
+1. Seed admin/partner/agent.
+2. As admin create partner → property → room types → booking.
+3. As partner view analytics + bookings.
+4. As agent search + book.
+5. Verify settlements workflow.
 
 ---
 
 ## 🔧 Development notes
-
-- Backend
-  - Express modular routes under `backend/src/routes/*`
-  - DB layer with `pg` in `backend/src/db/index.js`
-  - Auth middlewares: `backend/src/middleware/auth.js`, roles: `roles.js`
-  - CSRF middleware: `backend/src/middleware/csrf.js`
-  - Rate limiting: global limiter in `backend/src/server.js`
-
-- Frontend
-  - Next.js pages under `frontend/pages/*`
-  - API client with auto-refresh and CSRF header: `frontend/lib/api.js`
-  - Route guards: `frontend/components/RequireAuth.js` + Next `middleware.js`
-  - Tailwind scaffolded in `frontend/*`
+- Backend: Express routes in `backend/src/routes/*`, DB via `backend/src/db/index.js`, auth middleware `backend/src/middleware/auth.js`, roles `middleware/roles.js`, CSRF `middleware/csrf.js`, rate limiting in `src/server.js`.
+- Frontend: Next.js pages in `frontend/pages/*`, API lib `frontend/lib/api.js`, guards `frontend/components/RequireAuth.js`, Tailwind config under `frontend`.
 
 ---
 
-## ✅ PR Summary Template
-
-Title: <Feature/Module>: <short description>
-
-Overview
-- What was added/changed and why
-- Affected areas: backend/frontend/routes/components
-
-Setup/Install
-- DB changes (migrations/schema.sql updates)
-- New env vars (if any)
-
-How to Run/Test
-- Backend: `cd backend && npm install && npm run dev`
-- Frontend: `cd frontend && npm install && npm run dev`
-- Test steps:
-  - [ ] Login as admin at `/login` (admin@example.com / Passw0rd!)
-  - [ ] Create partner/property/room type
-  - [ ] Create booking and verify endpoints
-  - [ ] Confirm analytics / settlements
-
-Security/Notes
-- CSRF, cookies, roles touched? Any risks/limitations?
-
-Screenshots (if UI)
-- Before / After
+## ✅ PR checklist template
+- Overview: what/why + affected areas.
+- Setup: migrations/envs.
+- How to test: backend + frontend steps, checkboxes for flows (login, CRUD, bookings, analytics, channel sync if touched).
+- Security: CSRF/JWT/roles/webhooks touched? mitigations?
+- Screenshots: before/after for UI.
 
 ---
 
-## 👤 Default Test Logins (after you register them once)
+## 👤 Default test logins
+- Admin: `admin@example.com` / `Passw0rd!`
+- Partner: `partner@example.com` / `Passw0rd!`
+- Agent: `agent@example.com` / `Passw0rd!`
 
-- Admin
-  - Email: `admin@example.com`
-  - Password: `Passw0rd!`
-- Partner
-  - Email: `partner@example.com`
-  - Password: `Passw0rd!`
-- Agent
-  - Email: `agent@example.com`
-  - Password: `Passw0rd!`
-
-Note: Use Register flow or the curl commands to create these on your local DB the first time.
+Register via UI or curl before using them.

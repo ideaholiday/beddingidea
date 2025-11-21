@@ -1,53 +1,102 @@
 {
-  "project": "Idea Holiday Pvt Ltd — Hotel Partner Management & Booking System",
-  "version": "0.1.0",
+  "project": "IdeaHoliday Partner Dashboard + PMS + Channel Manager",
+  "version": "0.2.0",
+  "goal": "Deliver multi-tenant hotel operations with deterministic inventory, OTA sync, settlements, and secure APIs/webhooks.",
   "techStack": {
-    "backend": "Node.js (Express)",
-    "frontend": "Next.js (planned)",
-    "database": "PostgreSQL",
-    "auth": "JWT",
-    "integrations": ["Razorpay", "WhatsApp API", "Email SMTP", "SMS"]
+    "backend": "Node.js (Express/Nest modules)",
+    "frontend": "Next.js + Tailwind",
+    "database": "PostgreSQL 13+",
+    "cache": "Redis (locks + cache)",
+    "queue": "RabbitMQ or Redis Streams",
+    "storage": "S3-compatible bucket for docs/images",
+    "auth": "OAuth2/JWT with refresh tokens"
   },
+  "services": [
+    { "name": "api-gateway", "responsibility": "routing, throttling, TLS termination" },
+    { "name": "identity-service", "responsibility": "auth, refresh, RBAC, 2FA (optional)" },
+    { "name": "hotel-service", "responsibility": "hotels, users, settings, documents" },
+    { "name": "inventory-service", "responsibility": "room types, rate plans, calendars, bulk allotments with optimistic locking" },
+    { "name": "booking-service", "responsibility": "booking lifecycle, manual walk-ins, vouchers, refunds" },
+    { "name": "channel-sync-service", "responsibility": "push availability/rates to OTAs, ingest OTA bookings/webhooks, retry queue management" },
+    { "name": "financial-service", "responsibility": "settlements, payouts, commissions, reports" },
+    { "name": "notification-service", "responsibility": "Email/SMS/WhatsApp, dashboard feed, webhook dispatch" },
+    { "name": "audit-service", "responsibility": "track user/inventory/booking changes, expose logs" }
+  ],
   "modules": [
-    { "name": "PMS", "routes": ["/api/pms/bookings", "/api/pms/rooms"] },
-    { "name": "Partner Dashboard", "routes": ["/api/partners", "/api/partners/{id}/settlements"] },
-    { "name": "B2B Agent", "routes": ["/api/agents", "/api/agents/book"] },
-    { "name": "Admin", "routes": ["/api/admin/dashboard", "/api/admin/onboarding/approve"] },
-    { "name": "Reviews", "routes": ["/api/reviews/{propertyId}"] },
-    { "name": "Notifications", "routes": ["/api/notifications/send"] },
-    { "name": "Payments", "routes": ["/api/payments/create-order", "/api/payments/webhook"] },
-    { "name": "Support", "routes": ["/api/support/tickets"] },
-    { "name": "Documents", "routes": ["/api/documents/upload", "/api/documents/{documentId}"] },
-    { "name": "Analytics", "routes": ["/api/analytics/metrics"] },
-    { "name": "Gallery", "routes": ["/api/gallery/{propertyId}"] }
+    { "name": "Auth", "routes": ["/api/v1/auth/login", "/api/v1/auth/refresh"] },
+    { "name": "Hotels", "routes": ["/api/v1/hotels/{hotelId}", "/api/v1/hotels/{hotelId}/settings"] },
+    { "name": "RoomTypes", "routes": ["/api/v1/hotels/{hotelId}/room-types", "/api/v1/hotels/{hotelId}/room-types/{id}"] },
+    { "name": "Inventory", "routes": ["/api/v1/hotels/{hotelId}/inventory", "/api/v1/hotels/{hotelId}/inventory/bulk", "/api/v1/hotels/{hotelId}/inventory/{id}/adjust"] },
+    { "name": "Bookings", "routes": ["/api/v1/bookings", "/api/v1/bookings/{id}"] },
+    { "name": "Channels", "routes": ["/api/v1/hotels/{hotelId}/channels", "/api/v1/hotels/{hotelId}/channels/{channelId}/sync", "/api/v1/channels/webhook"] },
+    { "name": "Financials", "routes": ["/api/v1/hotels/{hotelId}/settlements", "/api/v1/hotels/{hotelId}/payouts/approve"] },
+    { "name": "Notifications", "routes": ["/api/v1/notifications", "/api/v1/notifications/{id}/ack"] },
+    { "name": "Documents", "routes": ["/api/v1/documents/upload", "/api/v1/documents/{documentId}"] },
+    { "name": "Analytics", "routes": ["/api/v1/analytics/metrics", "/api/v1/analytics/timeseries"] },
+    { "name": "Support", "routes": ["/api/v1/support/tickets"] },
+    { "name": "Admin", "routes": ["/api/v1/admin/dashboard", "/api/v1/admin/onboarding/approve"] }
   ],
   "entities": [
+    "Hotel",
     "User",
-    "Partner",
-    "Property",
+    "Role",
     "RoomType",
-    "Room",
+    "RatePlan",
+    "Inventory",
     "Booking",
-    "Agent",
+    "Guest",
+    "Channel",
+    "ChannelMapping",
     "Settlement",
-    "Payment",
-    "Review",
-    "Document",
-    "Ticket",
+    "Payout",
     "Notification",
-    "Image"
+    "Document",
+    "WebhookDelivery",
+    "AuditLog",
+    "FeatureFlag"
   ],
   "roles": [
-    { "name": "admin", "permissions": "all" },
-    { "name": "partner", "permissions": ["manage_property", "view_settlements", "manage_bookings"] },
-    { "name": "agent", "permissions": ["search_book", "view_commission"] }
+    { "name": "admin", "permissions": ["all"] },
+    { "name": "hotel_owner", "permissions": ["manage_users", "manage_properties", "view_financials"] },
+    { "name": "manager", "permissions": ["manage_inventory", "manage_bookings"] },
+    { "name": "front_desk", "permissions": ["walk_in", "check_in", "check_out"] },
+    { "name": "accountant", "permissions": ["view_settlements", "mark_payouts"] },
+    { "name": "agent", "permissions": ["search_inventory", "create_booking", "view_commission"] }
   ],
-  "database": {
-    "schemaFile": "database/schema.sql",
-    "notes": "Normalize core booking entities; add indexes on foreign keys and date fields"
-  },
   "api": {
-    "openapi": "docs/openapi.yaml"
-  }
+    "openapi": "docs/openapi.yaml",
+    "idempotencyHeader": "Idempotency-Key",
+    "webhookSignatureHeader": "X-IH-Signature",
+    "webhookTimestampHeader": "X-IH-Timestamp"
+  },
+  "webhooks": {
+    "hotelFacing": [
+      "booking.created",
+      "booking.updated",
+      "booking.cancelled",
+      "settlement.ready",
+      "settlement.paid"
+    ],
+    "otaFacing": [
+      "inventory.updated",
+      "rate.updated",
+      "booking.acknowledged"
+    ]
+  },
+  "nonFunctional": {
+    "availability": "99.5% target; multi-AZ Postgres cluster with read replicas",
+    "latency": "sub-second booking confirmation; OTA sync <5s on walk-ins",
+    "observability": ["Prometheus", "Grafana", "Sentry", "OpenTelemetry"],
+    "security": ["HMAC webhooks", "OAuth2/JWT", "PII encryption", "tokenized payments"]
+  },
+  "deliverables": [
+    "README developer prompt + runbook",
+    "Figma wireframes for dashboard, calendar, bookings, channel manager, settlements, settings",
+    "OpenAPI spec (REST + webhooks)",
+    "PostgreSQL schema + sample seeds",
+    "Sandbox OTA connector service",
+    "Cypress/Playwright E2E flows for booking + channel sync",
+    "Dockerfiles + docker-compose (+ optional Helm chart)"
+  ]
 }
 
