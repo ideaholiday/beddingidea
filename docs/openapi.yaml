@@ -1,34 +1,736 @@
 openapi: 3.0.3
 info:
-  title: Idea Holiday API
-  version: 0.1.0
+  title: IdeaHoliday API
+  version: 0.2.0
+  description: >
+    REST + webhook surface for the IdeaHoliday Partner Dashboard, PMS, and Channel Manager.
+    Covers auth, hotels, room types, inventory, bookings, channel sync, settlements, and notifications.
 servers:
   - url: http://localhost:4000
+    description: Local development
+security:
+  - BearerAuth: []
 paths:
   /health:
     get:
       summary: Health check
+      operationId: healthCheck
       responses:
         '200':
           description: OK
-  /api/auth/login:
+  /api/v1/auth/login:
     post:
-      summary: Login
+      summary: Login with email/password
+      operationId: login
+      requestBody:
+        $ref: '#/components/requestBodies/LoginRequest'
       responses:
         '200':
-          description: JWT token
-  /api/pms/bookings:
-    get:
-      summary: List bookings
+          description: JWT + refresh token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/auth/refresh:
+    post:
+      summary: Refresh access token
+      operationId: refreshToken
       responses:
-        '200': { description: OK }
+        '200':
+          description: Refreshed tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/hotels/{hotelId}:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+    get:
+      summary: Fetch hotel profile
+      operationId: getHotel
+      responses:
+        '200':
+          description: Hotel details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hotel'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update hotel settings
+      operationId: updateHotel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HotelUpdateInput'
+      responses:
+        '200':
+          description: Updated hotel
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hotel'
+  /api/v1/hotels/{hotelId}/room-types:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+    get:
+      summary: List room types
+      operationId: listRoomTypes
+      responses:
+        '200':
+          description: Room types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoomType'
+    post:
+      summary: Create room type
+      operationId: createRoomType
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomTypeInput'
+      responses:
+        '201':
+          description: Created room type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomType'
+  /api/v1/hotels/{hotelId}/room-types/{roomTypeId}:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+      - name: roomTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      summary: Update room type
+      operationId: updateRoomType
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomTypeInput'
+      responses:
+        '200':
+          description: Updated room type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomType'
+  /api/v1/hotels/{hotelId}/inventory:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    get:
+      summary: Get inventory for date range
+      operationId: getInventory
+      responses:
+        '200':
+          description: Inventory entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryEntry'
+  /api/v1/hotels/{hotelId}/inventory/bulk:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+    post:
+      summary: Bulk update inventory
+      operationId: bulkUpdateInventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkInventoryInput'
+      responses:
+        '202':
+          description: Accepted for processing
+  /api/v1/hotels/{hotelId}/inventory/{inventoryId}/adjust:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+      - name: inventoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      summary: Adjust availability (mark sold/block/unblock)
+      operationId: adjustInventory
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryAdjustment'
+      responses:
+        '200':
+          description: Updated inventory entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryEntry'
+  /api/v1/bookings:
     post:
       summary: Create booking
+      operationId: createBooking
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
       responses:
-        '201': { description: Created }
-  /api/partners:
+        '201':
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '409':
+          description: Inventory conflict
+  /api/v1/bookings/{bookingId}:
+    parameters:
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
     get:
-      summary: List partners
+      summary: Get booking
+      operationId: getBooking
       responses:
-        '200': { description: OK }
+        '200':
+          description: Booking detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: Update booking (modify/cancel/no-show)
+      operationId: updateBooking
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingUpdateInput'
+      responses:
+        '200':
+          description: Updated booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+  /api/v1/hotels/{hotelId}/channels:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+    get:
+      summary: List configured channels
+      operationId: listChannels
+      responses:
+        '200':
+          description: Channels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Channel'
+  /api/v1/hotels/{hotelId}/channels/{channelId}/sync:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+      - name: channelId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Trigger manual sync to OTA
+      operationId: syncChannel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChannelSyncInput'
+      responses:
+        '202':
+          description: Sync job enqueued
+  /api/v1/channels/webhook:
+    post:
+      summary: Receive OTA bookings or updates
+      operationId: channelWebhook
+      parameters:
+        - name: X-IH-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-IH-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+            format: date-time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtaWebhookPayload'
+      responses:
+        '202':
+          description: Accepted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/hotels/{hotelId}/settlements:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+    get:
+      summary: List settlements
+      operationId: listSettlements
+      responses:
+        '200':
+          description: Settlements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Settlement'
+  /api/v1/hotels/{hotelId}/payouts/approve:
+    parameters:
+      - $ref: '#/components/parameters/HotelId'
+    post:
+      summary: Approve payout
+      operationId: approvePayout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayoutApproval'
+      responses:
+        '200':
+          description: Payout approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+
+webhooks:
+  booking-event:
+    post:
+      summary: Booking events delivered to hotels
+      headers:
+        X-IH-Signature:
+          schema:
+            type: string
+          description: HMAC signature generated from payload + timestamp.
+        X-IH-Timestamp:
+          schema:
+            type: string
+            format: date-time
+          description: Unix timestamp ISO8601, used for replay protection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingEvent'
+      responses:
+        '200':
+          description: Acknowledged
+  ota-mock:
+    post:
+      summary: Sandbox OTA webhook invoked by IdeaHoliday to simulate OTA notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OtaWebhookPayload'
+      responses:
+        '200':
+          description: OTA acknowledged
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    HotelId:
+      name: hotelId
+      in: path
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Unique key ensuring the write is processed only once.
+  requestBodies:
+    LoginRequest:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - email
+              - password
+            properties:
+              email:
+                type: string
+                format: email
+              password:
+                type: string
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+    AuthTokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int32
+    Hotel:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        ownerId:
+          type: string
+        timezone:
+          type: string
+        currency:
+          type: string
+        settings:
+          type: object
+    HotelUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        timezone:
+          type: string
+        currency:
+          type: string
+        settings:
+          type: object
+    RoomType:
+      type: object
+      properties:
+        id:
+          type: string
+        hotelId:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        capacity:
+          type: integer
+        amenities:
+          type: array
+          items:
+            type: string
+        photos:
+          type: array
+          items:
+            type: string
+    RoomTypeInput:
+      type: object
+      required:
+        - name
+        - capacity
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        capacity:
+          type: integer
+        amenities:
+          type: array
+          items:
+            type: string
+        basePrice:
+          type: number
+          format: float
+    InventoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        roomTypeId:
+          type: string
+        date:
+          type: string
+          format: date
+        totalRooms:
+          type: integer
+        availableRooms:
+          type: integer
+        blockedRooms:
+          type: integer
+        version:
+          type: integer
+    BulkInventoryInput:
+      type: object
+      required:
+        - entries
+      properties:
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+              - roomTypeId
+              - date
+              - totalRooms
+            properties:
+              roomTypeId:
+                type: string
+              date:
+                type: string
+                format: date
+              totalRooms:
+                type: integer
+              availableRooms:
+                type: integer
+              blockedRooms:
+                type: integer
+    InventoryAdjustment:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [mark_sold, block, unblock]
+        quantity:
+          type: integer
+        reason:
+          type: string
+    Booking:
+      type: object
+      properties:
+        id:
+          type: string
+        hotelId:
+          type: string
+        roomTypeId:
+          type: string
+        ratePlanId:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        status:
+          type: string
+        source:
+          type: string
+        totalAmount:
+          type: number
+          format: float
+        commission:
+          type: number
+          format: float
+        guest:
+          $ref: '#/components/schemas/Guest'
+    Guest:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+    BookingInput:
+      type: object
+      required:
+        - hotelId
+        - roomTypeId
+        - ratePlanId
+        - checkin
+        - checkout
+        - guest
+      properties:
+        hotelId:
+          type: string
+        roomTypeId:
+          type: string
+        ratePlanId:
+          type: string
+        checkin:
+          type: string
+          format: date
+        checkout:
+          type: string
+          format: date
+        source:
+          type: string
+          example: ideaholiday
+        guest:
+          $ref: '#/components/schemas/Guest'
+        totalAmount:
+          type: number
+          format: float
+    BookingUpdateInput:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [confirmed, cancelled, modified, no_show, refunded]
+        notes:
+          type: string
+    Channel:
+      type: object
+      properties:
+        id:
+          type: string
+        hotelId:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [connected, paused, error]
+        mappingRules:
+          type: object
+    ChannelSyncInput:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [inventory, rates, both]
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+    OtaWebhookPayload:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [booking.created, booking.updated, booking.cancelled]
+        booking:
+          $ref: '#/components/schemas/Booking'
+        referenceId:
+          type: string
+    BookingEvent:
+      type: object
+      properties:
+        event:
+          type: string
+          enum: [booking.created, booking.updated, booking.cancelled]
+        booking:
+          $ref: '#/components/schemas/Booking'
+        deliveredAt:
+          type: string
+          format: date-time
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: string
+        hotelId:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        grossAmount:
+          type: number
+          format: float
+        commission:
+          type: number
+          format: float
+        payoutStatus:
+          type: string
+          enum: [pending, approved, paid]
+    PayoutApproval:
+      type: object
+      required:
+        - settlementId
+        - approvedBy
+      properties:
+        settlementId:
+          type: string
+        approvedBy:
+          type: string
+        reference:
+          type: string
 
